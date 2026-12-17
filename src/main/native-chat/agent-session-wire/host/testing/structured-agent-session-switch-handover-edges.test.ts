@@ -535,6 +535,34 @@ describe('send-bound in-chat switching edge invariants', () => {
     expect(current.store.getRecord(SESSION)?.provider).toBe('codex')
   })
 
+  it('switches immediately for a live idle agent whose settled child work predates its current child', async () => {
+    let childWork: AgentChildWorkView[] = []
+    const current = await createRig({
+      hostDeps: {
+        statusSink: { publish: () => {}, forget: () => {}, readChildWork: () => childWork }
+      }
+    })
+    // Settled child work rows from an earlier agent generation are not owed by the live idle agent.
+    childWork = [
+      childRecord({
+        id: 'old-agent-bg',
+        kind: 'command',
+        state: 'done',
+        settledAt: HOST_TEST_NOW + 60_000
+      })
+    ]
+    const deliveries = current.dispatch.mock.calls.length
+    const pick = await current.send('Switch while idle', undefined, {
+      targetSelection: { agent: 'codex' }
+    }).result
+    expect(pick).toMatchObject({ ok: true })
+    await eventually(() => expect(current.dispatch.mock.calls).toHaveLength(deliveries + 1))
+    expect(current.store.getRecord(SESSION)?.provider).toBe('codex')
+    expect(String(dispatchedText(current.dispatch.mock.calls[deliveries]!))).toContain(
+      'Switch while idle'
+    )
+  })
+
   it('failed switch account lookup returns a typed agentSwitchFailed card with display names and no divider', async () => {
     const current = await createRig({
       hostDeps: {

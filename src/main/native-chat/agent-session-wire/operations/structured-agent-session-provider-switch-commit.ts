@@ -67,12 +67,15 @@ export function hostSupportsTargetAgent(
 
 export type ProviderSwitchOwedWorkBlock = 'workerTaskOpen' | 'backgroundTasksRunning'
 
-/** An exited agent cannot run the wake-up turn its settled child work waits for. */
+/** An exited agent, or a live idle agent without open child work, cannot owe a child-work wake-up. */
 function wakeUpChildWork(
   context: ProviderSwitchHostContext,
   sessionId: string,
   session: StructuredAgentSessionHostSession
 ): AgentChildWorkView[] | undefined {
+  if (session.child !== null && !context.childWorkOpen(sessionId)) {
+    return undefined
+  }
   const record = session.child === null ? context.deps.store.getRecord(sessionId) : null
   return record && agentSessionLeaseOwnerVerdict(record.lease) === 'exited'
     ? undefined
